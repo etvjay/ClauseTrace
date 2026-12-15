@@ -287,8 +287,8 @@ def handle_health() -> dict:
             hydradb = resp.status == 200
     except Exception:
         hydradb = False
-    return {"hydradb": hydradb, "model": config.ANSWER_MODEL,
-            "embed_model": config.EMBED_MODEL, "provider": config.PROVIDER}
+    return {"hydradb": hydradb, "model": config.active_model(),
+            "embed_model": config.EMBED_MODEL, "provider": config.active_provider()}
 
 
 # --------------------------------------------------------------------------

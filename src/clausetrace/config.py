@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 
 ANSWER_MODEL = "google/gemini-3.1-flash-lite"  # via OpenRouter      # both arms, and graph extraction (parity)
 EMBED_MODEL = "google/gemini-embedding-2"     # via OpenRouter        # vector baseline only
@@ -24,6 +25,28 @@ HYDRADB_IMAGE = "ghcr.io/hydra-db/hydradb:0.5.0"
 HYDRADB_BOLT = "bolt://127.0.0.1:7687"
 WIN_EVIDENCE_F1_DELTA = 0.03                # pre-registered win condition (GOAL.md)
 WIN_MACRO_F1_TOLERANCE = 0.01
+
+
+# --- Hosted-deployment provider switch (NOT part of the frozen benchmark) ---
+# Lowercase names on purpose: config_dict()/config_hash() only include
+# UPPERCASE scalars, so the frozen benchmark config and hash are unchanged
+# when CLAUSETRACE_PROVIDER is unset. The hosted full-stack deployment
+# (Vultr) sets CLAUSETRACE_PROVIDER=nebius + NEBIUS_API_KEY; benchmark runs
+# never set it and stay on OpenRouter exactly as frozen.
+nebius_base_url = "https://api.tokenfactory.eu-south1.nebius.com/v1"
+nebius_model = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+
+
+def active_provider() -> str:
+    """Runtime provider: env CLAUSETRACE_PROVIDER, default frozen PROVIDER."""
+    return os.environ.get("CLAUSETRACE_PROVIDER", PROVIDER).strip().lower()
+
+
+def active_model() -> str:
+    """Model for extraction+answers under the active provider."""
+    if active_provider() == "nebius":
+        return os.environ.get("NEBIUS_MODEL", nebius_model)
+    return ANSWER_MODEL
 
 
 def config_dict() -> dict:
