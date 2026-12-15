@@ -190,7 +190,7 @@ def generate_json(system: str, user: str, purpose: str,
         model = config.active_model()
         # DeepSeek reasons by default and reasoning tokens count against
         # max_tokens; a small cap returns null content. Be generous.
-        max_tokens = max(max_output_tokens * 4, 8192)
+        max_tokens = max(max_output_tokens * 8, 16384)
         url = (os.environ.get("NEBIUS_BASE_URL", config.nebius_base_url)
                .rstrip("/") + "/chat/completions")
     else:
@@ -204,8 +204,8 @@ def generate_json(system: str, user: str, purpose: str,
         "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
     }
+    payload["reasoning_effort"] = "minimal"
     if provider != "nebius":
-        payload["reasoning_effort"] = "minimal"
         payload["usage"] = {"include": True}
     t0 = time.time()
     resp = _post_retry(url, payload, timeout=300.0 if provider == "nebius" else 120.0)
@@ -237,7 +237,16 @@ def generate_json(system: str, user: str, purpose: str,
             raise RuntimeError(
                 f"{provider} null content (finish_reason="
                 f"{choice.get('finish_reason')}): {json.dumps(resp)[:400]}")
-    parsed = _extract_json(text)
+    try:
+        parsed = _extract_json(text)
+    except Exception:
+        if provider != "nebius":
+            raise
+        # Truncated JSON: reasoning consumed the cap mid-object.
+        payload["max_tokens"] = int(payload["max_tokens"]) * 2
+        resp = _post_retry(url, payload, timeout=300.0)
+        text = resp["choices"][0]["message"].get("content") or ""
+        parsed = _extract_json(text)
     return parsed, {"input_tokens": in_tok, "output_tokens": out_tok,
                     "latency_s": round(latency, 3), "cost_usd": cost, "model": model}
 
