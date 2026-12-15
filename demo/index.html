@@ -116,6 +116,15 @@
   button.askbtn:hover{background:#000}
   button.askbtn[disabled]{background:var(--muted);cursor:wait}
   .askstatus{font-size:13px;color:var(--muted)}
+  button.samplebtn{width:100%;background:#fff;color:var(--ink);border:1px solid var(--ink);
+    border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:600;cursor:pointer;margin-top:8px}
+  button.samplebtn:hover{background:#f5f5f5}
+  textarea.asktext.attention{border-color:#b42318;box-shadow:0 0 0 2px rgba(180,35,24,.18)}
+  @keyframes askshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}
+    50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+  textarea.asktext.shake{animation:askshake .35s ease}
+  .hostednote{border:1px solid var(--line);background:#fafafa;border-radius:8px;
+    padding:9px 11px;font-size:12.5px;color:var(--muted);line-height:1.45}
   .askmeta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:10px;word-break:break-all}
   .offline{border:1px dashed #cfcfcf;background:#fafafa;border-radius:10px;padding:14px;font-size:14px}
   .offline code{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);
@@ -305,7 +314,10 @@
       <div>
         <label class="f" for="askText">NDA text</label>
         <textarea class="asktext" id="askText" placeholder="Paste the full NDA text here, or choose a .txt file below. It is split into offset-exact spans, extracted into a typed graph in HydraDB, and answered with quoted evidence."></textarea>
+        <button class="samplebtn" id="askSample" type="button">Load a sample NDA</button>
       </div>
+      <p class="hostednote" id="askHostedNote" hidden>Live ask runs locally with the HydraDB
+        backend. On this hosted page, use Try it on a real NDA below.</p>
       <div>
         <input type="file" id="askFile" accept=".txt,text/plain" aria-label="Upload NDA as a text file">
         <div class="askstatus" id="askFileNote"></div>
@@ -937,6 +949,25 @@ function initAskPanel(){
   preset.addEventListener("change", function(){
     if (preset.value !== "") $("askQuestion").value = ASK_PRESETS[Number(preset.value)];
   });
+  $("askSample").addEventListener("click", function(){
+    var c = DATA && DATA.contracts && DATA.contracts[0];
+    if (!c || !c.text){
+      $("askStatus").textContent = "Sample still loading — try again in a moment.";
+      return;
+    }
+    $("askText").value = c.text;
+    $("askText").classList.remove("attention", "shake");
+    askDocLabel = c.file_name || "Sample NDA";
+    $("askDocName").textContent = askDocLabel;
+    $("askFileNote").textContent = askDocLabel + " · " + c.text.length + " chars loaded";
+    preset.value = "0";
+    $("askQuestion").value = ASK_PRESETS[0];
+    $("askStatus").textContent = "Sample NDA loaded. Now ask ClauseTrace.";
+  });
+  $("askText").addEventListener("input", function(){
+    if ($("askText").value.trim().length >= 200)
+      $("askText").classList.remove("attention", "shake");
+  });
   $("askFile").addEventListener("change", function(){
     var f = $("askFile").files && $("askFile").files[0];
     if (!f) return;
@@ -957,7 +988,12 @@ function initAskPanel(){
     var text = $("askText").value, question = $("askQuestion").value.trim();
     if (text.trim().length < 200){
       renderAskEmpty("Paste or upload the full NDA text first (at least 200 characters), then ask.");
-      $("askStatus").textContent = "Add the NDA text on the left to begin.";
+      $("askStatus").textContent = "Paste an NDA first, or load the sample.";
+      var ta = $("askText");
+      ta.classList.remove("shake"); void ta.offsetWidth;
+      ta.classList.add("attention", "shake");
+      ta.focus();
+      ta.scrollIntoView({behavior:"smooth", block:"center"});
       return;
     }
     if (!question){
@@ -992,7 +1028,7 @@ function initAskPanel(){
         ? "Live API connected · HydraDB up · model " + h.model
         : "Live API connected, but HydraDB is down — asks will need human review until it is restarted.";
     })
-    .catch(function(){ /* static hosting: message appears on Ask */ });
+    .catch(function(){ $("askHostedNote").hidden = false; });
 }
 initAskPanel();
 
