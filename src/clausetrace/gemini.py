@@ -32,7 +32,10 @@ import urllib.request
 from dataclasses import dataclass, field
 
 sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request  # noqa: E402
+try:
+    from dynamic_credentials import add_surrogate_to_request  # noqa: E402
+except ImportError:  # hosted VPS: Nebius env-key path needs no surrogate
+    add_surrogate_to_request = None  # type: ignore[assignment]
 
 from . import config  # noqa: E402
 
@@ -124,6 +127,8 @@ def _post(url: str, payload: dict, timeout: float = 120.0) -> dict:
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode(), method="POST", headers=headers)
     if provider != "nebius":
+        if add_surrogate_to_request is None:
+            raise RuntimeError("OpenRouter surrogate unavailable in this environment")
         add_surrogate_to_request(req, "custom.openrouter", allowed_hosts=[HOST])
     opener = urllib.request.build_opener(_NoRedirect)
     with opener.open(req, timeout=timeout) as resp:
