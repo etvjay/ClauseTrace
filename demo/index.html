@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClauseTrace — Traceable contract reasoning</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b7280; --line:#e5e5e5; --paper:#fafafa; --card:#ffffff;
+    --accent:#b42318; --review:#b54708;
+    --hl:rgba(180,35,24,.10); --hl-active:rgba(180,35,24,.24);
+    --serif:Georgia,"Times New Roman",Times,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.5}
+  a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  header.site{background:#fff;color:var(--ink);padding:28px 24px 22px;border-bottom:1px solid var(--line)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.site .wrap{padding:0}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .brand h1{font-family:var(--serif);font-size:34px;margin:0;font-weight:600;letter-spacing:.2px}
+  .brand .tag{font-size:15px;color:var(--muted);font-style:italic;font-family:var(--serif)}
+  header.site p.sub{margin:8px 0 0;color:#444;max-width:760px;font-size:14.5px}
+  .badges{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+  .badge.sample{background:#fff;border:1px dashed var(--review);color:var(--review);font-weight:600}
+  .badge.live{background:#111;border-color:#111;color:#fff;font-weight:600}
+  main{padding:22px 0 40px}
+  .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:none}
+  .card h2{font-family:var(--serif);font-size:19px;margin:0 0 12px;color:var(--ink)}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 8px}
+  .card h3:first-child{margin-top:0}
+  label.f{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 5px}
+  select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;color:var(--ink)}
+  .controls{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:18px}
+  .armtoggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .armtoggle button{border:0;background:#fff;padding:7px 16px;font-size:13.5px;cursor:pointer;color:var(--muted)}
+  .armtoggle button[aria-pressed="true"]{background:#111;color:#fff;font-weight:600}
+  .hyp{font-family:var(--serif);font-size:16.5px;color:var(--ink);background:#f5f5f5;border-left:3px solid #111;padding:10px 14px;border-radius:0 8px 8px 0;margin:0}
+  .answer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 2px}
+  .chip{display:inline-block;padding:4px 13px;border-radius:999px;font-weight:700;font-size:13.5px;border:1px solid #111}
+  .chip.Entailment{background:#111;color:#fff}
+  .chip.Contradiction{background:#fff;color:#111;border-width:2px;text-decoration:underline;text-underline-offset:3px}
+  .chip.NotMentioned{background:#ececec;border-color:#ececec;color:#444;font-weight:600}
+  .chip.Review{background:#fff;color:var(--review);border-color:var(--review);border-style:dashed}
+  .armnote{font-size:13px;color:var(--muted)}
+  .rationale{font-size:14.5px;margin:10px 0 0}
+  .evidence{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .evidence li{border:1px solid var(--line);border-radius:10px;padding:11px 13px;cursor:pointer;background:#fff;text-align:left;width:100%}
+  .evidence li:hover{border-color:#111}
+  .evidence li.active{border-color:#111;background:#fafafa;box-shadow:0 0 0 1px #111 inset}
+  .evidence .quote{font-family:var(--serif);font-size:14.5px}
+  .evidence .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:6px}
+  .empty{color:var(--muted);font-size:14px;border:1px dashed var(--line);border-radius:10px;padding:14px}
+  .path{display:flex;align-items:center;gap:0;flex-wrap:wrap;row-gap:10px}
+  .node{background:#fff;color:var(--ink);border:1px solid #cfcfcf;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+  .node.span{background:#f5f5f5;color:var(--ink);border:1px solid var(--line);font-family:var(--mono);font-weight:500;font-size:12px}
+  .edge{display:inline-flex;flex-direction:column;align-items:center;margin:0 2px;color:var(--muted)}
+  .edge .etype{font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+  .edge .arrow{font-size:15px;line-height:1}
+  .pathrows{display:grid;gap:8px}
+  .contract-text{white-space:pre-wrap;font-family:var(--serif);font-size:14.5px;line-height:1.65;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+  .contract-text mark{background:var(--hl);padding:0 1px;border-radius:2px}
+  .contract-text mark.active{background:var(--hl-active);outline:1px solid var(--accent)}
+  .docmeta{font-family:var(--mono);font-size:12px;color:var(--muted);margin:0 0 10px;word-break:break-all}
+  table.score{width:100%;border-collapse:collapse;font-size:14px}
+  table.score th,table.score td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}
+  table.score th:first-child,table.score td:first-child{text-align:left;color:var(--muted)}
+  table.score thead th{font-family:var(--serif);color:var(--ink);font-size:15px;border-bottom:2px solid #111}
+  table.score td.win{font-weight:800;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+  .pending{border:1px dashed #cfcfcf;background:#fafafa;border-radius:10px;padding:16px;font-size:14.5px}
+  .pending strong{color:var(--ink)}
+  footer{color:var(--muted);font-size:12.5px;padding:0 0 34px}
+  footer .runmeta{font-family:var(--mono);word-break:break-all}
+  .stack{display:grid;gap:18px}
+
+  .hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;margin-bottom:18px}
+  @media (max-width:900px){.hero{grid-template-columns:1fr}}
+  .hero h2{font-family:var(--serif);font-size:24px;line-height:1.25;margin:0 0 10px;color:var(--ink)}
+  .hero p{font-size:14.5px;margin:0 0 10px}
+  .who{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .who span{font-size:12.5px;background:#f5f5f5;border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--ink)}
+  .steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:step}
+  .steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px}
+  .steps .n{counter-increment:step;flex:0 0 auto;width:26px;height:26px;border-radius:50%;
+    background:#111;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .steps b{color:var(--ink)}
+  .how{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
+  @media (max-width:900px){.how{grid-template-columns:1fr}}
+  .how .stage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 15px}
+  .how .stage h3{font-size:13px;color:var(--ink);margin:0 0 6px;text-transform:none;letter-spacing:0}
+  .how .stage p{font-size:13px;color:var(--muted);margin:0}
+  .how .stage .k{font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .onto{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0 2px}
+  .onto span{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);background:#fff;
+    border-radius:6px;padding:3px 8px;color:var(--ink)}
+  .onto span.rel{color:#444;border-color:var(--line);background:#f5f5f5}
+  .reviewbox{border:1px solid var(--line);background:#fff;border-radius:12px;padding:16px 18px;margin-bottom:18px;font-size:14px}
+  .reviewbox h2{font-family:var(--serif);font-size:17px;margin:0 0 6px;color:var(--ink)}
+  .sectionhead{font-family:var(--serif);font-size:20px;color:var(--ink);margin:4px 0 12px}
+  .askgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:18px;align-items:start;margin-bottom:22px}
+  @media (max-width:900px){.askgrid{grid-template-columns:1fr}}
+  textarea.asktext{width:100%;min-height:180px;padding:11px 12px;border:1px solid var(--line);
+    border-radius:10px;font-family:var(--serif);font-size:14px;line-height:1.55;color:var(--ink);
+    background:#fff;resize:vertical}
+  input.askq{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
+    font-size:14.5px;color:var(--ink);background:#fff}
+  .askrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  button.askbtn{background:#111;color:#fff;border:0;border-radius:8px;padding:10px 24px;
+    font-size:14.5px;font-weight:700;cursor:pointer}
+  button.askbtn:hover{background:#000}
+  button.askbtn[disabled]{background:var(--muted);cursor:wait}
+  .askstatus{font-size:13px;color:var(--muted)}
+  .askmeta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:10px;word-break:break-all}
+  .offline{border:1px dashed #cfcfcf;background:#fafafa;border-radius:10px;padding:14px;font-size:14px}
+  .offline code{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);
+    border-radius:5px;padding:1px 6px}
+
+  /* Harvey-style split workspace: ask rail left, answer document right */
+  .workspace{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0;margin-bottom:26px;
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper);
+    box-shadow:none;align-items:stretch}
+  @media (max-width:960px){.workspace{grid-template-columns:1fr}}
+  .rail{background:#fff;border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:12px}
+  @media (min-width:961px){.rail{position:sticky;top:0;max-height:100vh;overflow:auto}}
+  .rail h2{font-family:var(--serif);font-size:20px;color:var(--ink);margin:0}
+  .rail .railsub{font-size:13px;color:var(--muted);margin:0}
+  .rail textarea.asktext{min-height:150px}
+  .history{display:grid;gap:8px}
+  .history button{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;
+    padding:9px 11px;cursor:pointer;font-size:13px;color:var(--ink);display:flex;gap:8px;align-items:flex-start}
+  .history button:hover{border-color:#111}
+  .history .hq{flex:1}
+  .chip.small{padding:2px 9px;font-size:11px;white-space:nowrap}
+  .suggest{display:grid;gap:7px}
+  .suggest button{text-align:left;border:0;background:transparent;color:var(--ink);
+    font-size:13px;cursor:pointer;padding:2px 0}
+  .suggest button:hover{text-decoration:underline}
+  .surface{display:flex;flex-direction:column;min-width:0}
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;
+    border-bottom:1px solid var(--line);padding:10px 16px}
+  .toolbar .docname{font-weight:600;color:var(--ink);font-size:14px;flex:1;min-width:160px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toolbar .armbadge{font-size:11.5px;border:1px solid var(--line);background:#f5f5f5;color:#444;
+    border-radius:999px;padding:3px 10px;font-family:var(--mono)}
+  button.exportbtn{background:#111;color:#fff;border:0;border-radius:8px;padding:8px 16px;
+    font-size:13.5px;font-weight:600;cursor:pointer}
+  button.exportbtn[disabled]{background:var(--muted);cursor:default}
+  .paper{background:#fff;margin:32px 64px;border:1px solid var(--line);border-radius:4px;
+    padding:44px 52px;box-shadow:none;min-height:520px;font-size:13.5px}
+  .paper>*{max-width:74ch;margin-left:auto;margin-right:auto}
+  @media (min-width:1100px){.paper{margin:36px 90px}}
+  @media (max-width:960px){.paper{margin:24px 36px;padding:36px 36px}}
+  @media (max-width:640px){.paper{padding:22px 18px;margin:12px}}
+  .paper h2.dochead{font-family:var(--serif);font-size:19px;color:var(--ink);margin:0 0 4px;
+    text-transform:uppercase;letter-spacing:.04em}
+  .paper h3.sect{font-family:var(--serif);font-size:15.5px;color:var(--ink);margin:26px 0 10px;
+    text-transform:none;letter-spacing:0;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .paper .question{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:15px;margin:0 0 14px}
+  .evrow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;border-bottom:1px solid var(--line);
+    padding:12px 4px;cursor:pointer}
+  .evrow:hover{background:#fafafa}
+  .evrow .num{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid rgba(180,35,24,.35);
+    border-radius:6px;height:24px;display:flex;align-items:center;justify-content:center;background:#fff}
+  .evrow .quote{font-family:var(--serif);font-size:14.5px}
+  .evrow .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:5px}
+  .paper .contract-text{max-height:640px;border:0;background:transparent;padding:0;font-size:14.5px;line-height:1.6}
+
+  /* Reference discipline: greyscale + one red source accent */
+  .rail{font-size:13.5px}
+  .composer{margin-top:auto;position:sticky;bottom:0;background:#fff;
+    border-top:1px solid var(--line);padding:14px 0 2px;display:grid;gap:10px}
+  .composer .askstatus{margin:0}
+  details.stepsbox{margin:14px 0 2px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0}
+  details.stepsbox summary{cursor:pointer;font-size:13px;color:var(--muted);list-style:none}
+  details.stepsbox summary::-webkit-details-marker{display:none}
+  details.stepsbox summary::after{content:" \2304";color:var(--muted)}
+  details.stepsbox ol{margin:10px 0 4px;padding-left:20px;font-size:13px;color:#444;display:grid;gap:5px}
+  details.stepsbox b{color:var(--ink);font-weight:600}
+  .citepill{display:inline-block;vertical-align:super;font-family:var(--mono);font-size:10.5px;
+    color:var(--accent);border:1px solid rgba(180,35,24,.35);border-radius:4px;
+    padding:0 4px;margin-left:3px;cursor:pointer;background:#fff;line-height:1.5}
+  .citepill:hover{background:var(--hl)}
+  .historycard{display:flex;gap:8px;align-items:stretch;border:1px solid var(--line);
+    background:#f5f5f5;border-radius:8px;padding:9px 11px}
+  .historycard .histmain{flex:1;border:0;background:transparent;text-align:left;cursor:pointer;
+    padding:0;font-size:13px;color:var(--ink);display:grid;gap:5px}
+  .historycard .vlabel{font-weight:700;font-size:13px}
+  .historycard .hq{color:#444}
+  .historycard .vmeta{display:flex;gap:8px;align-items:center}
+  button.vdownload{align-self:center;border:1px solid var(--line);background:#fff;border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;color:var(--ink)}
+  button.vdownload:hover{border-color:#111}
+  .evrow.flash{background:var(--hl)}
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <div class="brand"><h1>ClauseTrace</h1><span class="tag">Traceable contract reasoning</span></div>
+    <p class="sub">Contract review is not passage retrieval. A conclusion can hinge on a definition
+      in one section, an exception in another, and a survival clause at the end. ClauseTrace builds
+      a typed knowledge graph of the agreement with SelfGraph, persists it in HydraDB, and answers
+      with the exact source passages plus the relationship path that connects them.
+      Decision support, not legal advice.</p>
+    <div class="badges" id="badges">
+      <span class="badge">SelfGraph 0.3.0</span>
+      <span class="badge">HydraDB 0.5.0</span>
+      <span class="badge">ContractNLI</span>
+      <span class="badge" id="databadge">loading data…</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero" aria-label="What ClauseTrace is for">
+    <div class="card">
+      <h2>Ask the agreement a question. Get a verdict you can check in seconds.</h2>
+      <p>Similarity search finds paragraphs that <em>look</em> relevant. It cannot show that a duty
+        is qualified by an exception, conditioned on notice, or still alive after termination,
+        because those are relationships between clauses, not properties of one passage.</p>
+      <p>ClauseTrace models the agreement itself: parties, defined terms, obligations, exceptions,
+        conditions, durations and termination events as typed nodes and edges, every one of them
+        anchored to the exact source text. The answer below is only ever as good as the quotes and
+        the path you can inspect next to it.</p>
+      <div class="who" aria-label="Who it is for">
+        <span>In-house counsel</span><span>Legal operations</span>
+        <span>Commercial lawyers</span><span>Contract-review teams</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:19px">The workflow</h2>
+      <ol class="steps">
+        <li><span class="n">1</span><span><b>Pick an NDA.</b> The contract is extracted into a
+          typed graph and persisted in HydraDB, one namespace per agreement.</span></li>
+        <li><span class="n">2</span><span><b>Ask a question.</b> A benchmark hypothesis or the
+          question a reviewer actually has: does this duty survive termination?</span></li>
+        <li><span class="n">3</span><span><b>Read the verdict with its proof.</b> Entailment,
+          Contradiction or NotMentioned, the verbatim evidence quotes, and the typed graph
+          path connecting them.</span></li>
+        <li><span class="n">4</span><span><b>Click any citation.</b> The exact character span is
+          highlighted in the original contract text, so verification is one click, not a search.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <h2 class="sectionhead">How it works</h2>
+  <section class="how" aria-label="How ClauseTrace works">
+    <div class="stage"><span class="k">1 · Extract</span><h3>SelfGraph extraction</h3>
+      <p>The contract text is chunked and extracted by an LLM under a legal ontology schema:
+        entities and typed relations, preferences and decisions passes disabled.</p></div>
+    <div class="stage"><span class="k">2 · Persist</span><h3>HydraDB graph store</h3>
+      <p>Deterministic Contract and SourceSpan nodes are written first with exact offsets, then
+        extracted facts land in the same graph via SelfGraph's HydraDBStore. No substitute backend.</p></div>
+    <div class="stage"><span class="k">3 · Ground</span><h3>Provenance join</h3>
+      <p>Every extracted entity is linked back to the source spans that mention it with
+        SUPPORTED_BY edges carrying the exact quote and character offsets.</p></div>
+    <div class="stage"><span class="k">4 · Traverse</span><h3>Typed traversal</h3>
+      <p>Question seeds are found by search, then expanded across typed edges (exceptions,
+        conditions, survival) to collect the connected evidence, not just similar text.</p></div>
+    <div class="stage"><span class="k">5 · Answer</span><h3>Same-model answer</h3>
+      <p>Evidence is packed under a fixed token budget and the answer model may cite only the
+        supplied span IDs. The vector baseline gets the identical budget, prompt and model.</p></div>
+  </section>
+
+  <section class="card" style="margin-bottom:18px" aria-label="Graph ontology">
+    <h2>The contract ontology</h2>
+    <p style="font-size:14px;margin:0 0 8px">Nodes the extractor is steered to produce, and the
+      typed relations that make cross-clause reasoning traversable instead of implicit.</p>
+    <div class="onto">
+      <span>Contract</span><span>SourceSpan</span><span>Clause</span><span>Party</span>
+      <span>DefinedTerm</span><span>Obligation</span><span>Exception</span><span>Condition</span>
+      <span>Duration</span><span>TerminationEvent</span>
+    </div>
+    <div class="onto">
+      <span class="rel">HAS_SPAN</span><span class="rel">SUPPORTED_BY</span><span class="rel">DEFINES</span>
+      <span class="rel">CREATES_OBLIGATION</span><span class="rel">BINDS</span>
+      <span class="rel">QUALIFIED_BY</span><span class="rel">HAS_EXCEPTION</span>
+      <span class="rel">CONDITIONED_ON</span><span class="rel">APPLIES_FOR</span>
+      <span class="rel">SURVIVES_AFTER</span><span class="rel">PERMITS</span><span class="rel">REFERENCES</span>
+    </div>
+  </section>
+
+  <section class="reviewbox" aria-label="Failure state">
+    <h2>When it cannot answer, it says so</h2>
+    <p style="margin:0">If retrieval fails, provenance is missing, or the model output cannot be
+      validated against the supplied spans, ClauseTrace shows <strong>Needs human review</strong>.
+      A technical failure is never silently reported as <em>NotMentioned</em>, because in contract
+      review "the system broke" and "the contract is silent" demand opposite responses.
+      Try it below: toggle the arm, or pick a contract and hypothesis with no recorded result.</p>
+  </section>
+
+  <h2 class="sectionhead">Ask your NDA</h2>
+  <section class="workspace" aria-label="Ask your NDA workspace">
+    <aside class="rail" aria-label="Ask panel">
+      <h2>Ask your NDA</h2>
+      <p class="railsub">Paste or upload an agreement, ask a question, and read the verdict
+        with its evidence and graph path in the document on the right.</p>
+      <div>
+        <label class="f" for="askText">NDA text</label>
+        <textarea class="asktext" id="askText" placeholder="Paste the full NDA text here, or choose a .txt file below. It is split into offset-exact spans, extracted into a typed graph in HydraDB, and answered with quoted evidence."></textarea>
+      </div>
+      <div>
+        <input type="file" id="askFile" accept=".txt,text/plain" aria-label="Upload NDA as a text file">
+        <div class="askstatus" id="askFileNote"></div>
+      </div>
+      <div>
+        <label class="f" for="askPreset">Hypothesis preset</label>
+        <select id="askPreset"></select>
+      </div>
+      <div id="askHistoryWrap" hidden>
+        <label class="f">Versions</label>
+        <div class="history" id="askHistory"></div>
+      </div>
+      <div id="askSuggestWrap" hidden>
+        <label class="f">Suggested next questions</label>
+        <div class="suggest" id="askSuggest"></div>
+      </div>
+      <div class="composer">
+        <div>
+          <label class="f" for="askQuestion">Question / hypothesis</label>
+          <input class="askq" id="askQuestion" type="text"
+                 placeholder="Request a revision or ask a question…">
+        </div>
+        <button class="askbtn" id="askBtn" style="width:100%">Ask ClauseTrace</button>
+        <p class="askstatus" id="askStatus">First ask on a new NDA builds its graph (about a minute); repeat asks reuse it.</p>
+      </div>
+    </aside>
+
+    <div class="surface" aria-label="Answer document">
+      <div class="toolbar">
+        <span class="docname" id="askDocName">No document yet</span>
+        <span class="armbadge">Graph · SelfGraph + HydraDB</span>
+        <button class="exportbtn" id="askExport" disabled>Export answer</button>
+      </div>
+      <article class="paper" id="askResult">
+        <h2 class="dochead">No document yet</h2>
+        <p class="question">Paste or upload an NDA on the left, pick or write a hypothesis, and ask.</p>
+        <div class="empty">Your verdict, evidence quotes with offsets, typed graph path,
+          and the highlighted agreement will appear here as a structured document.</div>
+      </article>
+    </div>
+  </section>
+
+  <h2 class="sectionhead">Try it on a real NDA</h2>
+  <div class="grid">
+    <div class="stack">
+      <section class="card" aria-label="Question and answer">
+        <div class="controls">
+          <div>
+            <label class="f" for="contractSel">Contract</label>
+            <select id="contractSel"></select>
+          </div>
+          <div>
+            <label class="f" for="hypSel">Hypothesis (ContractNLI)</label>
+            <select id="hypSel"></select>
+          </div>
+          <div>
+            <label class="f">Retrieval arm</label>
+            <div class="armtoggle" role="group" aria-label="Retrieval arm">
+              <button id="armGraph" aria-pressed="true">Graph (SelfGraph + HydraDB)</button>
+              <button id="armVector" aria-pressed="false">Vector RAG baseline</button>
+            </div>
+          </div>
+        </div>
+        <p class="hyp" id="hypText"></p>
+        <h3>Answer</h3>
+        <div class="answer"><span class="chip Review" id="labelChip">Needs human review</span>
+          <span class="armnote" id="armNote"></span></div>
+        <p class="rationale" id="rationale"></p>
+        <h3>Evidence — click a quote to locate it in the contract</h3>
+        <ul class="evidence" id="evidenceList"></ul>
+        <h3>Graph path</h3>
+        <div id="pathBox"></div>
+      </section>
+
+      <section class="card" aria-label="Benchmark scorecard, official test metrics">
+        <h2>Benchmark scorecard — official test metrics</h2>
+        <div id="scoreBox"></div>
+      </section>
+    </div>
+
+    <section class="card" aria-label="Contract source text">
+      <h2>Contract source</h2>
+      <p class="docmeta" id="docMeta"></p>
+      <div class="contract-text" id="contractText"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap">
+  <p>ClauseTrace is decision support for contract review, not legal advice. Every conclusion must be
+     checked against the original contractual wording shown above.</p>
+  <p class="runmeta" id="runMeta"></p>
+</footer>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Data contract (see demo/README.md):
+ * demo_data.json = {
+ *   contracts: [{contract_id, file_name, text,
+ *                spans:[{span_id, index, start, end, text}]}],
+ *   hypotheses: [{hypothesis_id, text}],
+ *   results: [{contract_id, hypothesis_id, arm:"graph"|"vector",
+ *              label, rationale, evidence_span_ids:[...],
+ *              path:[{from, type, to}]}],
+ *   metrics: {vector:{...}, graph:{...}},
+ *   run: {run_id, model, dataset_sha256, config_hash}
+ * }
+ * If demo_data.json is absent, an embedded SAMPLE is shown and labelled.
+ * ------------------------------------------------------------------ */
+
+function buildSample(){
+  var spanTexts = [
+    "NON-DISCLOSURE AGREEMENT",
+    "This Agreement is entered into between the Disclosing Party and the Receiving Party.",
+    "\"Confidential Information\" means non-public information disclosed by the Disclosing Party to the Receiving Party.",
+    "The Receiving Party shall not disclose Confidential Information to any third party.",
+    "The Receiving Party may disclose Confidential Information to its employees who need to know it for the Purpose.",
+    "The obligations in this Agreement shall survive termination for a period of two years.",
+    "Upon termination, the Receiving Party shall return or destroy all Confidential Information in its possession."
+  ];
+  var text = "", spans = [], pos = 0;
+  spanTexts.forEach(function(t, i){
+    if (i > 0){ text += "\n"; pos += 1; }
+    spans.push({span_id:"sample-1:"+i, index:i, start:pos, end:pos+t.length, text:t});
+    text += t; pos += t.length;
+  });
+  return {
+    sample: true,
+    contracts: [{contract_id:"sample-1", file_name:"SAMPLE fictional NDA (not from ContractNLI)",
+                 text:text, spans:spans}],
+    hypotheses: [
+      {hypothesis_id:"nda-19", text:"Some obligations of Agreement may survive termination of Agreement."},
+      {hypothesis_id:"nda-5", text:"Receiving Party may share some Confidential Information with some of Receiving Party's employees."},
+      {hypothesis_id:"nda-11", text:"Receiving Party shall not reverse engineer any objects which embody Disclosing Party's Confidential Information."}
+    ],
+    results: [
+      {contract_id:"sample-1", hypothesis_id:"nda-19", arm:"graph", label:"Entailment",
+       rationale:"SAMPLE ONLY: the survival clause states the obligations continue for two years after termination.",
+       evidence_span_ids:["sample-1:5"],
+       path:[{from:"Agreement", type:"HAS_SPAN", to:"sample-1:5"},
+             {from:"sample-1:5", type:"SUPPORTED_BY", to:"Obligation: confidentiality"},
+             {from:"Obligation: confidentiality", type:"SURVIVES_AFTER", to:"TerminationEvent"}]},
+      {contract_id:"sample-1", hypothesis_id:"nda-19", arm:"vector", label:"Entailment",
+       rationale:"SAMPLE ONLY: nearest passage is the survival clause.",
+       evidence_span_ids:["sample-1:5"], path:[]},
+      {contract_id:"sample-1", hypothesis_id:"nda-5", arm:"graph", label:"Entailment",
+       rationale:"SAMPLE ONLY: disclosure to employees is permitted as an exception to the general non-disclosure duty, limited to need-to-know.",
+       evidence_span_ids:["sample-1:3","sample-1:4"],
+       path:[{from:"Obligation: non-disclosure", type:"SUPPORTED_BY", to:"sample-1:3"},
+             {from:"Obligation: non-disclosure", type:"HAS_EXCEPTION", to:"Exception: employees"},
+             {from:"Exception: employees", type:"SUPPORTED_BY", to:"sample-1:4"}]},
+      {contract_id:"sample-1", hypothesis_id:"nda-5", arm:"vector", label:"Entailment",
+       rationale:"SAMPLE ONLY: nearest passage permits employee disclosure.",
+       evidence_span_ids:["sample-1:4"], path:[]},
+      {contract_id:"sample-1", hypothesis_id:"nda-11", arm:"graph", label:"NotMentioned",
+       rationale:"SAMPLE ONLY: no passage in this fictional sample addresses reverse engineering.",
+       evidence_span_ids:[], path:[]},
+      {contract_id:"sample-1", hypothesis_id:"nda-11", arm:"vector", label:"NotMentioned",
+       rationale:"SAMPLE ONLY: no retrieved passage addresses reverse engineering.",
+       evidence_span_ids:[], path:[]}
+    ],
+    metrics: null,
+    run: null
+  };
+}
+
+var DATA = null, state = {arm:"graph", activeSpan:null};
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function $(id){ return document.getElementById(id); }
+function currentContract(){
+  var id = $("contractSel").value;
+  return DATA.contracts.filter(function(c){ return String(c.contract_id) === String(id); })[0] || DATA.contracts[0];
+}
+function currentHypothesis(){
+  var id = $("hypSel").value;
+  return DATA.hypotheses.filter(function(h){ return String(h.hypothesis_id) === String(id); })[0] || DATA.hypotheses[0];
+}
+function currentResult(){
+  var c = currentContract(), h = currentHypothesis();
+  if (!c || !h) return null;
+  return (DATA.results || []).filter(function(r){
+    return String(r.contract_id) === String(c.contract_id) &&
+           String(r.hypothesis_id) === String(h.hypothesis_id) &&
+           r.arm === state.arm;
+  })[0] || null;
+}
+function spanById(contract, spanId){
+  return (contract.spans || []).filter(function(s){ return String(s.span_id) === String(spanId); })[0] || null;
+}
+
+function renderContractText(contract, evidenceIds){
+  var box = $("contractText");
+  var marks = (evidenceIds || []).map(function(id){ return spanById(contract, id); })
+    .filter(Boolean)
+    .filter(function(s){ return typeof s.start === "number" && typeof s.end === "number" &&
+                           s.start >= 0 && s.end <= contract.text.length && s.start < s.end; })
+    .sort(function(a,b){ return a.start - b.start; });
+  var html = "", pos = 0;
+  marks.forEach(function(s){
+    if (s.start < pos) return; // skip overlaps defensively
+    html += esc(contract.text.slice(pos, s.start));
+    var cls = (String(s.span_id) === String(state.activeSpan)) ? "active" : "";
+    html += '<mark class="'+cls+'" id="mark-'+esc(s.span_id)+'">' +
+            esc(contract.text.slice(s.start, s.end)) + "</mark>";
+    pos = s.end;
+  });
+  html += esc(contract.text.slice(pos));
+  box.innerHTML = html;
+}
+
+function nodeChip(name){
+  var isSpan = /:\d+$/.test(String(name));
+  return '<span class="node'+(isSpan ? " span" : "")+'">'+esc(name)+"</span>";
+}
+function renderPath(path, label){
+  var box = $("pathBox");
+  if (!path || !path.length){
+    box.innerHTML = '<div class="empty">' +
+      (label === "NotMentioned"
+        ? "No graph path: the contract does not mention this hypothesis, so there is no evidence to connect."
+        : state.arm === "vector"
+        ? "Vector baseline: passages are ranked by similarity. There is no relationship path."
+        : "No graph path recorded for this result. Treat the answer as needing human review.") +
+      "</div>";
+    return;
+  }
+  var isChain = path.every(function(e, i){ return i === 0 || String(path[i-1].to) === String(e.from); });
+  if (isChain){
+    var html = '<div class="path">' + nodeChip(path[0].from);
+    path.forEach(function(e){
+      html += '<span class="edge"><span class="etype">'+esc(e.type)+
+              '</span><span class="arrow">&#8594;</span></span>' + nodeChip(e.to);
+    });
+    box.innerHTML = html + "</div>";
+  } else {
+    box.innerHTML = '<div class="pathrows">' + path.map(function(e){
+      return '<div class="path">' + nodeChip(e.from) +
+        '<span class="edge"><span class="etype">'+esc(e.type)+
+        '</span><span class="arrow">&#8594;</span></span>' + nodeChip(e.to) + "</div>";
+    }).join("") + "</div>";
+  }
+}
+
+function metricVal(m, keys){
+  if (!m) return null;
+  for (var i = 0; i < keys.length; i++){
+    if (m[keys[i]] !== undefined && m[keys[i]] !== null) return m[keys[i]];
+  }
+  return null;
+}
+function fmtPct(v){ return v === null ? "—" : (100 * Number(v)).toFixed(1) + "%"; }
+function fmtMs(v){ return v === null ? "—" : Number(v).toFixed(0) + " ms"; }
+function fmtUsd(v){ return v === null ? "—" : "$" + Number(v).toFixed(4); }
+
+function renderScorecard(){
+  var box = $("scoreBox");
+  var m = DATA.metrics;
+  if (!m || (!m.vector && !m.graph)){
+    box.innerHTML = '<div class="pending"><strong>Benchmark pending.</strong> ' +
+      "Official ContractNLI test results are not in yet. This scorecard fills only from measured " +
+      "output in <span style=\"font-family:var(--mono)\">demo_data.json</span> after the frozen " +
+      "test run. " +
+      "No placeholder numbers are shown here.</div>";
+    return;
+  }
+  var rows = [
+    ["Classification accuracy", ["accuracy"], fmtPct, true],
+    ["Classification macro-F1", ["macro_f1","macroF1"], fmtPct, true],
+    ["Evidence precision", ["evidence_precision","evidencePrecision"], fmtPct, true],
+    ["Evidence recall", ["evidence_recall","evidenceRecall"], fmtPct, true],
+    ["Evidence F1", ["evidence_f1","evidenceF1"], fmtPct, true],
+    ["Median query latency", ["latency_median_ms","median_latency_ms","latencyMedianMs"], fmtMs, false],
+    ["p95 query latency", ["latency_p95_ms","p95_latency_ms","latencyP95Ms"], fmtMs, false],
+    ["Cost per question (amortized)", ["cost_per_question_usd","costPerQuestionUsd","amortized_cost_per_question_usd"], fmtUsd, false],
+    ["Index-build cost (total)", ["index_cost_usd","indexCostUsd","index_build_cost_usd"], fmtUsd, false]
+  ];
+  var html = '<table class="score"><thead><tr><th>Metric</th><th>Vector RAG</th>' +
+             "<th>ClauseTrace graph</th></tr></thead><tbody>";
+  rows.forEach(function(r){
+    var v = metricVal(m.vector, r[1]), g = metricVal(m.graph, r[1]);
+    var vWin = "", gWin = "";
+    if (v !== null && g !== null && Number(v) !== Number(g)){
+      var graphBetter = r[3] ? Number(g) > Number(v) : Number(g) < Number(v);
+      if (graphBetter) gWin = ' class="win"'; else vWin = ' class="win"';
+    }
+    html += "<tr><td>"+esc(r[0])+"</td><td"+vWin+">"+r[2](v)+"</td><td"+gWin+">"+r[2](g)+"</td></tr>";
+  });
+  box.innerHTML = html + "</tbody></table>";
+}
+
+function render(){
+  var contract = currentContract(), hyp = currentHypothesis(), result = currentResult();
+  if (!contract || !hyp) return;
+  $("hypText").textContent = hyp.text;
+  $("docMeta").textContent = "contract_id " + contract.contract_id +
+    (contract.file_name ? " · " + contract.file_name : "") +
+    " · " + (contract.spans ? contract.spans.length : 0) + " candidate spans";
+  $("armGraph").setAttribute("aria-pressed", state.arm === "graph" ? "true" : "false");
+  $("armVector").setAttribute("aria-pressed", state.arm === "vector" ? "true" : "false");
+  $("armNote").textContent = state.arm === "graph"
+    ? "via SelfGraph traversal on HydraDB" : "via vector similarity baseline";
+
+  var chip = $("labelChip"), list = $("evidenceList");
+  var evidenceIds = result && result.evidence_span_ids ? result.evidence_span_ids : [];
+  if (!result){
+    chip.className = "chip Review"; chip.textContent = "Needs human review";
+    $("rationale").textContent = "No recorded result for this contract, hypothesis, and arm. " +
+      "A missing result is shown as needing review, never as NotMentioned.";
+    list.innerHTML = '<li class="empty" style="cursor:default">No evidence recorded.</li>';
+    renderPath([]);
+  } else {
+    var label = result.label;
+    if (["Entailment","Contradiction","NotMentioned"].indexOf(label) >= 0){
+      chip.className = "chip " + label; chip.textContent = label;
+    } else {
+      chip.className = "chip Review"; chip.textContent = "Needs human review";
+    }
+    $("rationale").textContent = result.rationale || "";
+    if (!evidenceIds.length){
+      list.innerHTML = '<li class="empty" style="cursor:default">' +
+        (label === "NotMentioned"
+          ? "No evidence spans: the contract does not mention this hypothesis."
+          : "No evidence spans recorded for this answer.") + "</li>";
+    } else {
+      list.innerHTML = evidenceIds.map(function(id){
+        var s = spanById(contract, id);
+        var quote = s ? s.text : "(span not found in contract inventory)";
+        var meta = s ? ("span " + s.span_id + " · chars " + s.start + "–" + s.end) : ("span " + id);
+        var active = String(id) === String(state.activeSpan) ? " active" : "";
+        return '<li class="ev'+active+'" data-span="'+esc(id)+'" tabindex="0" role="button" ' +
+               'aria-label="Locate evidence span '+esc(id)+' in contract">' +
+               '<div class="quote">“'+esc(quote)+'”</div><div class="meta">'+esc(meta)+"</div></li>";
+      }).join("");
+      Array.prototype.forEach.call(list.querySelectorAll(".ev"), function(el){
+        function go(){
+          state.activeSpan = el.getAttribute("data-span");
+          render();
+          var mark = document.getElementById("mark-" + state.activeSpan);
+          if (mark) mark.scrollIntoView({block:"center", behavior:"smooth"});
+        }
+        el.addEventListener("click", go);
+        el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") go(); });
+      });
+    }
+    renderPath(result.path || [], label);
+  }
+  renderContractText(contract, evidenceIds);
+  renderScorecard();
+}
+
+function init(data){
+  DATA = data;
+  var badge = $("databadge");
+  if (data.sample){
+    badge.className = "badge sample";
+    badge.textContent = "SAMPLE DATA — fictional, not benchmark results";
+  } else {
+    badge.className = "badge live";
+    var runId = data.run && data.run.run_id ? String(data.run.run_id) : "";
+    badge.textContent = (data.contracts ? data.contracts.length : 0) + " real NDAs · " +
+      (data.results ? data.results.length : 0) + " results · " +
+      (runId.indexOf("test") === 0 ? "test metrics" : "demo_data.json loaded");
+  }
+  $("contractSel").innerHTML = data.contracts.map(function(c){
+    return '<option value="'+esc(c.contract_id)+'">'+esc(c.contract_id) +
+      (c.file_name ? " — " + esc(c.file_name) : "") + "</option>";
+  }).join("");
+  $("hypSel").innerHTML = data.hypotheses.map(function(h){
+    return '<option value="'+esc(h.hypothesis_id)+'">'+esc(h.hypothesis_id) + " — " +
+      esc(h.text.length > 90 ? h.text.slice(0, 90) + "…" : h.text) + "</option>";
+  }).join("");
+  var run = data.run;
+  $("runMeta").textContent = run
+    ? ("run " + (run.run_id || "—") + " · model " + (run.model || "—") +
+       " · dataset sha256 " + (run.dataset_sha256 || "—") +
+       " · config hash " + (run.config_hash || "—"))
+    : "run metadata pending — no frozen evaluation run recorded yet.";
+  $("contractSel").addEventListener("change", function(){ state.activeSpan = null; render(); });
+  $("hypSel").addEventListener("change", function(){ state.activeSpan = null; render(); });
+  $("armGraph").addEventListener("click", function(){ state.arm = "graph"; state.activeSpan = null; render(); });
+  $("armVector").addEventListener("click", function(){ state.arm = "vector"; state.activeSpan = null; render(); });
+  render();
+}
+
+/* ---- Ask your NDA (live API; graceful when statically hosted) ---- */
+var ASK_PRESETS = [
+  "All Confidential Information shall be expressly identified by the Disclosing Party.",
+  "The Receiving Party shall not disclose Confidential Information to any third party.",
+  "Confidential Information may be disclosed to affiliates and representatives of the Receiving Party.",
+  "The obligations of confidentiality survive termination of this Agreement.",
+  "The Receiving Party must return or destroy Confidential Information on request."
+];
+function renderAskPath(path){
+  if (!path || !path.length){
+    return '<div class="empty">No typed graph path recorded for the cited evidence.</div>';
+  }
+  return '<div class="pathrows">' + path.map(function(e){
+    return '<div class="path">' + nodeChip(e.from) +
+      '<span class="edge"><span class="etype">' + esc(e.type) +
+      '</span><span class="arrow">&#8594;</span></span>' + nodeChip(e.to) + "</div>";
+  }).join("") + "</div>";
+}
+var askHistory = [], currentAsk = null, askDocLabel = "Pasted NDA";
+function chipFor(label){
+  var cls = ["Entailment","Contradiction","NotMentioned"].indexOf(label) >= 0 ? label : "Review";
+  return '<span class="chip small ' + cls + '">' + esc(label || "Needs human review") + "</span>";
+}
+function renderAskHistory(){
+  var wrap = $("askHistoryWrap"), box = $("askHistory");
+  if (!askHistory.length){ wrap.hidden = true; return; }
+  wrap.hidden = false;
+  box.innerHTML = askHistory.map(function(h, i){
+    return '<div class="historycard"><button class="histmain" data-hist="' + i + '">' +
+      '<span class="vlabel">Version ' + h.version + '</span>' +
+      '<span class="hq">' + esc(h.question) + '</span>' +
+      '<span class="vmeta">' + chipFor(h.data && h.data.label) + "</span></button>" +
+      '<button class="vdownload" data-download="' + i + '">Download</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-hist]"), function(el){
+    el.addEventListener("click", function(){
+      var h = askHistory[Number(el.getAttribute("data-hist"))];
+      $("askText").value = h.text;
+      $("askQuestion").value = h.question;
+      askDocLabel = h.docLabel;
+      currentAsk = h;
+      renderAskResult(h.data, h.text, h.question);
+      renderAskSuggestions(h.question);
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-download]"), function(el){
+    el.addEventListener("click", function(){
+      exportAsk(askHistory[Number(el.getAttribute("data-download"))]);
+    });
+  });
+}
+function renderAskSuggestions(currentQuestion){
+  var wrap = $("askSuggestWrap"), box = $("askSuggest");
+  var next = ASK_PRESETS.filter(function(t){ return t !== currentQuestion; }).slice(0, 3);
+  wrap.hidden = false;
+  box.innerHTML = next.map(function(t){
+    return '<button data-q="' + esc(t) + '">&#8627; ' + esc(t) + "</button>";
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-q]"), function(el){
+    el.addEventListener("click", function(){
+      $("askQuestion").value = el.getAttribute("data-q");
+      $("askBtn").click();
+    });
+  });
+}
+
+function stepsHtml(data){
+  var stages = [];
+  if (data.ingest){
+    stages.push(data.ingest.skipped
+      ? "<b>Reused persisted graph</b> " + esc(data.ingest.namespace || "") + " — " +
+        (data.ingest.entities || "?") + " entities, " + (data.ingest.relations || "?") + " relations"
+      : "<b>Extracted graph into HydraDB</b> — " + (data.ingest.entities || "?") +
+        " entities, " + (data.ingest.relations || "?") + " relations, " +
+        (data.ingest.supported_by_links || "?") + " provenance links");
+  }
+  if (data.seeds && data.seeds.length){
+    stages.push("<b>Seeded retrieval</b> — " + data.seeds.length + " seed entities matched the question");
+  }
+  if (data.path && data.path.length){
+    stages.push("<b>Traversed typed graph</b> — " + data.path.length +
+      " relationship edges connect the cited evidence");
+  }
+  if (data.retrieved_span_ids && data.retrieved_span_ids.length){
+    stages.push("<b>Packed evidence context</b> — " + data.retrieved_span_ids.length +
+      " candidate spans" + (data.spans ? " from " + data.spans.length + " contract spans" : "") +
+      " under the shared token budget");
+  }
+  stages.push("<b>Answered with citations</b> — " +
+    ((data.evidence && data.evidence.length) || 0) + " evidence span" +
+    ((data.evidence && data.evidence.length === 1) ? "" : "s") + " cited" +
+    (data.latency && data.latency.answer_s ? ", answer in " + data.latency.answer_s + "s" : ""));
+  if (stages.length < 2) return "";
+  return '<details class="stepsbox"><summary>Finished in ' + stages.length +
+    ' steps</summary><ol>' + stages.map(function(t){ return "<li>" + t + "</li>"; }).join("") +
+    "</ol></details>";
+}
+function rationaleHtml(data){
+  var text = esc(data.rationale || "");
+  if (!data.evidence || !data.evidence.length) return text;
+  var pills = data.evidence.map(function(ev, i){
+    return '<span class="citepill" data-start="' + ev.start + '" data-evrow="' + i +
+      '" tabindex="0" role="button" aria-label="Locate citation ' + (i + 1) +
+      ' in the document">[' + (i + 1) + "]</span>";
+  }).join("");
+  return text + pills;
+}
+function renderAskEmpty(message){
+  $("askExport").disabled = true;
+  $("askResult").innerHTML = '<h2 class="dochead">No document yet</h2>' +
+    '<p class="question">' + esc(message) + "</p>" +
+    '<div class="empty">Your verdict, evidence quotes with offsets, typed graph path, ' +
+    'and the highlighted agreement will appear here once you ask.</div>';
+}
+function renderAskResult(data, sourceText, question){
+  var box = $("askResult");
+  if (!data || !data.label){
+    $("askExport").disabled = true;
+    box.innerHTML = '<h2 class="dochead">Verdict</h2>' +
+      '<div class="answer"><span class="chip Review">Needs human review</span></div>' +
+      '<p class="rationale">' + esc((data && data.error) ||
+        "The live answer failed. A technical failure is never shown as NotMentioned.") + "</p>";
+    return;
+  }
+  var chipCls = ["Entailment","Contradiction","NotMentioned"].indexOf(data.label) >= 0
+    ? data.label : "Review";
+  $("askDocName").textContent = askDocLabel;
+  $("askExport").disabled = false;
+  var html = '<h2 class="dochead">Verdict</h2>' +
+    (question ? '<p class="question">“' + esc(question) + '”</p>' : "") +
+    '<div class="answer"><span class="chip ' + chipCls + '">' + esc(data.label) +
+    '</span><span class="armnote">via SelfGraph traversal on HydraDB</span></div>' +
+    stepsHtml(data) +
+    '<p class="rationale">' + rationaleHtml(data) + "</p>" +
+    '<h3 class="sect">Evidence</h3>';
+  if (data.evidence && data.evidence.length){
+    html += data.evidence.map(function(ev, i){
+      return '<div class="evrow askev" id="ask-ev-' + i + '" data-start="' + ev.start + '" data-end="' + ev.end +
+        '" tabindex="0" role="button" aria-label="Locate evidence in your NDA">' +
+        '<span class="num">[' + (i + 1) + ']</span><span>' +
+        '<span class="quote">“' + esc(ev.quote) + '”</span>' +
+        '<div class="meta">span ' + esc(ev.span_id) + " · chars " + ev.start + "–" + ev.end +
+        "</div></span></div>";
+    }).join("");
+  } else {
+    html += '<div class="empty">' + (data.label === "NotMentioned"
+      ? "No evidence spans: the agreement does not mention this hypothesis."
+      : "No evidence spans recorded for this answer.") + "</div>";
+  }
+  html += '<h3 class="sect">Graph path</h3>' + renderAskPath(data.path);
+  if (data.seeds && data.seeds.length){
+    html += '<h3 class="sect">Retrieval seeds</h3><div class="onto">' + data.seeds.slice(0, 10).map(
+      function(sd){ return "<span>" + esc(sd.name || sd.id) + "</span>"; }).join("") + "</div>";
+  }
+  var meta = [];
+  if (data.ingest) meta.push("graph " + (data.ingest.namespace || "") +
+    " · " + (data.ingest.entities || "?") + " entities · " +
+    (data.ingest.relations || "?") + " relations" +
+    (data.ingest.skipped ? " · reused persisted graph" : ""));
+  if (data.latency) meta.push("latency " + data.latency.total_s + "s");
+  if (data.cost) meta.push("cost $" + Number(data.cost.total_usd || 0).toFixed(4));
+  html += '<p class="askmeta">' + esc(meta.join(" · ")) + "</p>" +
+    '<h3 class="sect">Document</h3>' +
+    '<div class="contract-text" id="askSource"></div>';
+  box.innerHTML = html;
+  var src = $("askSource");
+  function paint(activeStart){
+    var marks = (data.evidence || []).slice().sort(function(a,b){ return a.start - b.start; });
+    var out = "", pos = 0;
+    marks.forEach(function(ev){
+      if (ev.start < pos || ev.end > sourceText.length) return;
+      out += esc(sourceText.slice(pos, ev.start)) +
+        '<mark class="' + (ev.start === activeStart ? "active" : "") + '" id="askmark-' +
+        ev.start + '">' + esc(sourceText.slice(ev.start, ev.end)) + "</mark>";
+      pos = ev.end;
+    });
+    src.innerHTML = out + esc(sourceText.slice(pos));
+  }
+  paint(null);
+  Array.prototype.forEach.call(box.querySelectorAll(".citepill"), function(el){
+    function go(){
+      var start = Number(el.getAttribute("data-start"));
+      paint(start);
+      var row = document.getElementById("ask-ev-" + el.getAttribute("data-evrow"));
+      if (row){ row.classList.add("flash");
+        setTimeout(function(){ row.classList.remove("flash"); }, 1600); }
+      var mark = document.getElementById("askmark-" + start);
+      if (mark) mark.scrollIntoView({block:"center", behavior:"smooth"});
+    }
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") go(); });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll(".askev"), function(el){
+    function go(){
+      var start = Number(el.getAttribute("data-start"));
+      paint(start);
+      var mark = document.getElementById("askmark-" + start);
+      if (mark) mark.scrollIntoView({block:"center", behavior:"smooth"});
+    }
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") go(); });
+  });
+}
+function askOffline(){
+  $("askResult").innerHTML = '<h2 class="dochead">Verdict</h2><div class="offline"><strong>Live API unreachable.</strong> ' +
+    "This page is being viewed as static files, so there is no backend to ingest your NDA. " +
+    "Run the live demo server from the repo root, then reload this page from it:<br><br>" +
+    "<code>make demo-live</code> &nbsp;or&nbsp; " +
+    "<code>PYTHONPATH=src .venv-sg/bin/python -m clausetrace.web --port 8000</code><br><br>" +
+    "Then open <code>http://127.0.0.1:8000/</code>. The benchmark explorer below still works statically.</div>";
+  $("askStatus").textContent = "Live API unreachable (static hosting).";
+}
+function exportAsk(entry){
+    if (!entry) return;
+    var d = entry.data;
+    var lines = ["ClauseTrace answer" + (entry.version ? " — Version " + entry.version : ""),
+      "Document: " + entry.docLabel,
+      "Question: " + entry.question, "Verdict: " + (d.label || "Needs human review"),
+      "", d.rationale || "", "", "Evidence:"];
+    (d.evidence || []).forEach(function(ev, i){
+      lines.push("[" + (i + 1) + "] span " + ev.span_id + " chars " + ev.start + "-" + ev.end);
+      lines.push("    \u201C" + ev.quote + "\u201D");
+    });
+    lines.push("", "Graph path:");
+    (d.path || []).forEach(function(e){ lines.push("  " + e.from + " -" + e.type + "-> " + e.to); });
+    var blob = new Blob([lines.join("\n")], {type:"text/plain"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "clausetrace-answer" + (entry.version ? "-v" + entry.version : "") + ".txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+function initAskPanel(){
+  var preset = $("askPreset");
+  preset.innerHTML = '<option value="">Write your own question…</option>' +
+    ASK_PRESETS.map(function(t, i){
+      return '<option value="' + i + '">' + esc(t.length > 95 ? t.slice(0, 95) + "…" : t) + "</option>";
+    }).join("");
+  preset.addEventListener("change", function(){
+    if (preset.value !== "") $("askQuestion").value = ASK_PRESETS[Number(preset.value)];
+  });
+  $("askFile").addEventListener("change", function(){
+    var f = $("askFile").files && $("askFile").files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      $("askText").value = String(reader.result || "");
+      askDocLabel = f.name;
+      $("askDocName").textContent = f.name;
+      $("askFileNote").textContent = f.name + " · " + $("askText").value.length + " chars loaded";
+    };
+    reader.onerror = function(){ $("askFileNote").textContent = "Could not read that file."; };
+    reader.readAsText(f);
+  });
+  $("askExport").addEventListener("click", function(){
+    if (currentAsk) exportAsk(currentAsk);
+  });
+  $("askBtn").addEventListener("click", function(){
+    var text = $("askText").value, question = $("askQuestion").value.trim();
+    if (text.trim().length < 200){
+      renderAskEmpty("Paste or upload the full NDA text first (at least 200 characters), then ask.");
+      $("askStatus").textContent = "Add the NDA text on the left to begin.";
+      return;
+    }
+    if (!question){
+      renderAskEmpty("Pick a hypothesis preset or write a question first, then ask.");
+      $("askStatus").textContent = "Add a question to begin.";
+      return;
+    }
+    var btn = $("askBtn");
+    btn.disabled = true;
+    $("askStatus").textContent = "Building graph and answering… first ask on a new NDA can take about a minute.";
+    fetch("/api/ask", {method:"POST", headers:{"Content-Type":"application/json"},
+                       body: JSON.stringify({text:text, question:question})})
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        currentAsk = {data:data, text:text, question:question, docLabel:askDocLabel,
+          version: askHistory.length + 1};
+        askHistory.unshift(currentAsk);
+        renderAskHistory();
+        renderAskResult(data, text, question);
+        renderAskSuggestions(question);
+        $("askStatus").textContent = data && data.label
+          ? "Answered. Ask another question on the same NDA — the graph is reused."
+          : "Needs human review — see the answer panel.";
+      })
+      .catch(function(){ askOffline(); })
+      .then(function(){ btn.disabled = false; });
+  });
+  fetch("/api/health", {cache:"no-store"})
+    .then(function(r){ if (!r.ok) throw new Error("no api"); return r.json(); })
+    .then(function(h){
+      $("askStatus").textContent = h.hydradb
+        ? "Live API connected · HydraDB up · model " + h.model
+        : "Live API connected, but HydraDB is down — asks will need human review until it is restarted.";
+    })
+    .catch(function(){ /* static hosting: message appears on Ask */ });
+}
+initAskPanel();
+
+fetch("demo_data.json", {cache:"no-store"})
+  .then(function(r){ if (!r.ok) throw new Error("no demo_data.json"); return r.json(); })
+  .then(function(data){
+    if (!data || !data.contracts || !data.contracts.length || !data.hypotheses) throw new Error("bad shape");
+    init(data);
+  })
+  .catch(function(){ init(buildSample()); });
+</script>
+</body>
+</html>

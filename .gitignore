@@ -1,0 +1,11 @@
+.venv*/
+.hydradb/
+.hydradb-rootfs/
+data/
+__pycache__/
+*.pyc
+artifacts/eval/
+.env
+artifacts/verification/hydradb.log
+artifacts/cache/
+artifacts/eval/

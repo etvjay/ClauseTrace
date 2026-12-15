@@ -1,0 +1,40 @@
+{
+ "frozen_at": "2026-12-14T23:39+01:00",
+ "config": {
+  "ANSWER_MODEL": "google/gemini-3.1-flash-lite",
+  "CONTEXT_BUDGET_TOKENS": 1500,
+  "EMBED_DIMS": 768,
+  "EMBED_MODEL": "google/gemini-embedding-2",
+  "GRAPH_DEPTH": 3,
+  "GRAPH_K": 20,
+  "HYDRADB_BOLT": "bolt://127.0.0.1:7687",
+  "HYDRADB_IMAGE": "ghcr.io/hydra-db/hydradb:0.5.0",
+  "MAX_OUTPUT_TOKENS": 512,
+  "PRICE_EMBED_PER_M": 0.2,
+  "PRICE_IN_PER_M": 0.25,
+  "PRICE_OUT_PER_M": 1.5,
+  "PROVIDER": "openrouter",
+  "SELFGRAPH_VERSION": "0.3.0",
+  "SPEND_CAP_USD": 15.0,
+  "TEMPERATURE": 0.0,
+  "VECTOR_TOP_K": 40,
+  "WIN_EVIDENCE_F1_DELTA": 0.03,
+  "WIN_MACRO_F1_TOLERANCE": 0.01
+ },
+ "config_hash": "dbdc7cc07ae88044b4316ffa8bcdfd4904140ce10c2852dc030c3c9ee8b554ea",
+ "prompt_hash": "ba3d8feaea74e93d7b154ed7115a9a17ad115a9974aeef0c8b55e17fe969dec7",
+ "dataset_sha256": "e03fc77bbf8b53e2976a250e81d8a294bc3d5e5fb014521e477dee9340d6287b",
+ "dev_results": {
+  "vector": {
+   "acc": 0.8187,
+   "macro_f1": 0.7597,
+   "evidence_f1": 0.7098
+  },
+  "graph": {
+   "acc": 0.7927,
+   "macro_f1": 0.7489,
+   "evidence_f1": 0.6487
+  }
+ },
+ "note": "Frozen after dev tuning (hybrid seeds, depth 3). No test-driven changes after this point."
+}
