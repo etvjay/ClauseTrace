@@ -6,6 +6,10 @@ verdict, the exact source passages, and the relationship path that connects
 them, so a reviewer can verify every conclusion against the original wording
 in one click.
 
+**Live UI:** https://clausetrace-two.vercel.app (benchmark explorer and
+scorecard on the official test run; live ask-your-NDA runs locally, see
+below).
+
 Built for **Prove It: the HydraDB Hackathon**: build a real product on
 SelfGraph, with an internal implementation strong enough to stand up against
 vector RAG on a public benchmark. Industry: legal contract review.
