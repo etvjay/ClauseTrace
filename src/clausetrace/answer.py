@@ -141,6 +141,8 @@ def parse_answer(raw: dict, supplied_span_ids: set[str]) -> dict:
         raise ValueError(f"answer must be a JSON object, got {type(raw).__name__}")
 
     label = raw.get("label")
+    if isinstance(label, list) and len(label) == 1:
+        label = label[0]  # some models wrap the label in a list
     if isinstance(label, str):
         label = label.strip()
     if label not in LABELS:
